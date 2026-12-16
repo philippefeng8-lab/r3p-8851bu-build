@@ -40,7 +40,7 @@ make KSRC="$KDIR" \
      ARCH=mips \
      CROSS_COMPILE=mipsel-openwrt-linux-musl- \
      KBUILD_MODPOST_WARN=1 \
-     USER_EXTRA_CFLAGS="-I$BP/backport-include $BPCFG" \
+     USER_EXTRA_CFLAGS="-I$BP/backport-include -include linux/hrtimer.h $BPCFG" \
      KCFLAGS="-Wno-error -Wno-error=enum-conversion -Wno-error=incompatible-pointer-types -Wno-error=int-conversion" \
      modules 2>&1 | tee /tmp/build.log | tail -150
 
