@@ -206,6 +206,7 @@ struct ieee80211_channel {
 	unsigned long dfs_state_entered;
 	unsigned int dfs_cac_ms;
 	s8 psd;
+	u8 __rtw_pad[4]; /* align to 64B: OpenWrt backports-6.18.7 cfg80211 layout */
 };
 
 /**
