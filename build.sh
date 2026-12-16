@@ -13,12 +13,24 @@ export STAGING_DIR="$SDKDIR/staging_dir"
 echo "KDIR=$KDIR"
 echo "TC=$TC"
 
-echo "=== Build driver via its own Makefile ==="
+echo "=== Build driver against backports-6.18.7 headers ==="
+# R3P runtime cfg80211/mac80211 is OpenWrt backports-6.18.7, whose struct wiphy
+# layout differs from stock 6.12 kernel headers (3120 vs 3214 bytes).
+# Compile against backport headers so ABI matches, otherwise wiphy_register
+# returns -EINVAL (freq_offset >= 1000 WARN at core.c:917).
+BP="$PWD/backports"
+if [ ! -f "$BP/include/net/cfg80211.h" ]; then
+  echo "ERROR: backport headers missing at $BP"
+  exit 1
+fi
+BPCFG="-DCPTCFG_CFG80211=1 -DCPTCFG_MAC80211=1 -DCPTCFG_WLAN=1 -DCPTCFG_CFG80211_CERTIFICATION_ONUS=1 -DCPTCFG_MAC80211_MESH=1 -DCPTCFG_MAC80211_RC_MINSTREL=1 -DCPTCFG_MAC80211_RC_MINSTREL_HT=1 -DCPTCFG_MAC80211_RC_DEFAULT_MINSTREL=1"
+BPI="-I$BP/backport-include -I$BP/include"
 cd driver
 make KSRC="$KDIR" \
      ARCH=mips \
      CROSS_COMPILE=mipsel-openwrt-linux-musl- \
      KBUILD_MODPOST_WARN=1 \
+     USER_EXTRA_CFLAGS="$BPI $BPCFG" \
      KCFLAGS="-Wno-error -Wno-error=enum-conversion -Wno-error=incompatible-pointer-types -Wno-error=int-conversion" \
      modules 2>&1 | tee /tmp/build.log | tail -150
 
