@@ -1,0 +1,33 @@
+name: Build RTL8851BU for OpenWrt 25.12 mipsel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bc zstd build-essential
+
+      - name: Download OpenWrt SDK
+        run: |
+          curl -L --retry 3 -o sdk.tar.zst \
+            https://downloads.openwrt.org/releases/25.12.2/targets/ramips/mt7621/openwrt-sdk-25.12.2-ramips-mt7621_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          mkdir -p sdk && tar --zstd -xf sdk.tar.zst -C sdk --strip-components=1
+
+      - name: Build driver
+        run: bash build.sh
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl8851bu-ko
+          path: |
+            driver/*.ko
+            driver/Module.symvers
+          if-no-files-found: warn
