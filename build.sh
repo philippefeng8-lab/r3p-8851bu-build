@@ -1,27 +1,32 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 SDK_URL="https://downloads.openwrt.org/releases/25.12.2/targets/ramips/mt7621/openwrt-sdk-25.12.2-ramips-mt7621_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
-echo "=== 下载 SDK ==="
+
+echo "=== Download SDK ==="
 curl -L --retry 3 -o sdk.tar.zst "$SDK_URL"
 mkdir -p sdk && tar --zstd -xf sdk.tar.zst -C sdk --strip-components=1
 SDKDIR=$PWD/sdk
 KDIR=$(find "$SDKDIR/build_dir" -type d -name 'linux-6.12.74' | head -1)
 TC=$(find "$SDKDIR/staging_dir" -type d -name 'toolchain-mipsel_24kc_gcc-14.3.0_musl' | head -1)
 export PATH="$TC/bin:$SDKDIR/staging_dir/host/bin:$PATH"
+export STAGING_DIR="$SDKDIR/staging_dir"
 echo "KDIR=$KDIR"
 echo "TC=$TC"
 
-echo "=== 安装 bc ==="
-sudo apt-get update -qq && sudo apt-get install -y -qq bc
-
-echo "=== 编译驱动 ==="
+echo "=== Build driver via its own Makefile ==="
 cd driver
-# 直接用内核 build 系统编译（out-of-tree 标准方式）
-make ARCH=mips CROSS_COMPILE=mipsel-openwrt-linux-musl- \
-  -C "$KDIR" M="$PWD" \
-  EXTRA_CFLAGS="-I$PWD/include -I$PWD/platform -DCONFIG_LITTLE_ENDIAN -DCONFIG_IOCTL_CFG80211 -DRTW_USE_CFG80211_STA_EVENT -DCONFIG_RADIO_WORK -DPLATFORM_LINUX -DCONFIG_PHL_PLATFORM_LINUX -DCONFIG_PHL_ARCH" \
-  modules 2>&1 | tail -100 || true
+make KSRC="$KDIR" \
+     ARCH=mips \
+     CROSS_COMPILE=mipsel-openwrt-linux-musl- \
+     modules 2>&1 | tee /tmp/build.log | tail -150
 
-echo "=== 产物 ==="
+echo "=== Products ==="
 find . -name '*.ko' -type f -print
-ls -la *.ko 2>/dev/null || true
+ls -la ./*.ko 2>/dev/null || true
+# 若没有 .ko，打印错误并失败
+if ! ls ./*.ko >/dev/null 2>&1; then
+  echo "ERROR: no .ko produced"
+  grep -iE "error|No rule|undefined|failed" /tmp/build.log | head -40 || true
+  exit 1
+fi
+echo "BUILD OK"
