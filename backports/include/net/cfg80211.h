@@ -6522,8 +6522,8 @@ enum hrtimer_restart wiphy_hrtimer_work_timer(struct hrtimer *t);
 static inline void wiphy_hrtimer_work_init(struct wiphy_hrtimer_work *hrwork,
 					   wiphy_work_func_t func)
 {
-	hrtimer_setup(&hrwork->timer, wiphy_hrtimer_work_timer,
-		      CLOCK_BOOTTIME, HRTIMER_MODE_REL);
+	hrtimer_init(&hrwork->timer, CLOCK_BOOTTIME, HRTIMER_MODE_REL);
+	hrwork->timer.function = wiphy_hrtimer_work_timer;
 	wiphy_work_init(&hrwork->work, func);
 }
 
