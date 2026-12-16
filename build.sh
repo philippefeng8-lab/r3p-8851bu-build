@@ -24,13 +24,23 @@ if [ ! -f "$BP/include/net/cfg80211.h" ]; then
   exit 1
 fi
 BPCFG="-DCPTCFG_CFG80211=1 -DCPTCFG_MAC80211=1 -DCPTCFG_WLAN=1 -DCPTCFG_CFG80211_CERTIFICATION_ONUS=1 -DCPTCFG_MAC80211_MESH=1 -DCPTCFG_MAC80211_RC_MINSTREL=1 -DCPTCFG_MAC80211_RC_MINSTREL_HT=1 -DCPTCFG_MAC80211_RC_DEFAULT_MINSTREL=1"
-BPI="-I$BP/backport-include -I$BP/include"
+
+# Overlay backport headers into the SDK kernel tree so #include <net/cfg80211.h>
+# resolves to the 6.18.7 layout matching R3P runtime (struct wiphy 3214 vs 3120).
+# EXTRA_CFLAGS -I loses to kernel's own -I order, so physical overlay is required.
+echo "=== Overlay backport headers into kernel tree ==="
+# Only overlay include/ (contains struct wiphy in net/cfg80211.h).
+# Do NOT overlay backport-include/ — those use #include_next and would break
+# if copied into the same dir as kernel headers.
+cp -a "$BP/include/." "$KDIR/include/"
+grep -q 'freq_offset' "$KDIR/include/net/cfg80211.h" && echo "overlay OK"
+
 cd driver
 make KSRC="$KDIR" \
      ARCH=mips \
      CROSS_COMPILE=mipsel-openwrt-linux-musl- \
      KBUILD_MODPOST_WARN=1 \
-     USER_EXTRA_CFLAGS="$BPI $BPCFG" \
+     USER_EXTRA_CFLAGS="-I$BP/backport-include $BPCFG" \
      KCFLAGS="-Wno-error -Wno-error=enum-conversion -Wno-error=incompatible-pointer-types -Wno-error=int-conversion" \
      modules 2>&1 | tee /tmp/build.log | tail -150
 
